@@ -28,14 +28,14 @@ Trang web lưu trữ tài liệu, video bài giảng, sản phẩm học sinh, s
    ```
    *(Lưu ý trên Windows PowerShell nếu bị chặn `npm.ps1`, dùng `npm.cmd run dev`.)*
 
-### Bước 3: Đẩy lên GitHub & Deploy Cloudflare Pages
+### Bước 3: Đẩy lên GitHub & Deploy Cloudflare (Workers & Pages)
 1. Tạo repository GitHub mới và push code lên (`.env.local` đã được `.gitignore` chặn an toàn).
-2. Vào **Cloudflare Pages → Create a project → Connect to Git**.
+2. Vào **Cloudflare Dashboard → Workers & Pages → Create → Connect to Git** (chọn repo GitHub).
 3. Cấu hình build:
-   - **Framework preset:** `Vite`
    - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-4. Thêm **Environment variables** trên Cloudflare Pages:
+   - **Deploy command:** `npx wrangler deploy` *(đã có sẵn file `wrangler.jsonc` cấu hình Static Assets + SPA fallback)*
+   - *(Nếu dùng giao diện Pages cũ: Framework `Vite`, Build command `npm run build`, Output directory `dist`.)*
+4. Thêm **Variables and Secrets** (Build variables / Environment variables) trên Cloudflare:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` (hoặc `VITE_SUPABASE_ANON_KEY`)
-5. Deploy! File `public/_redirects` và `public/_headers` đã được cấu hình sẵn để không lỗi 404 khi reload trang con và bảo mật CSP.
+5. Deploy! File `wrangler.jsonc`, `public/_redirects` và `public/_headers` đã được cấu hình sẵn để không lỗi 404 khi reload trang con và bảo mật CSP.
