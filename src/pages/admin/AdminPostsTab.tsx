@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  ListPlus,
   Pencil,
   Plus,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { AdminBulkImportModal } from '../../components/admin/AdminBulkImportModal';
 import { supabase } from '../../lib/supabase';
 import type { ContentType, Post, PostSection } from '../../types/database';
 import {
@@ -51,6 +53,7 @@ export function AdminPostsTab() {
   const [loading, setLoading] = useState(true);
   const [filterSection, setFilterSection] = useState<PostSection | 'all'>('all');
   const [editorOpen, setEditorOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
@@ -257,14 +260,24 @@ export function AdminPostsTab() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Thêm nội dung mới
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setBulkOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-sm font-semibold cursor-pointer"
+          >
+            <ListPlus className="w-4 h-4" />
+            Thêm hàng loạt
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Thêm nội dung mới
+          </button>
+        </div>
       </div>
 
       {feedback ? (
@@ -592,6 +605,15 @@ export function AdminPostsTab() {
           </div>
         )}
       </div>
+      {bulkOpen ? (
+        <AdminBulkImportModal
+          onClose={() => setBulkOpen(false)}
+          onImported={async (count) => {
+            setFeedback({ type: 'ok', text: `Đã nhập nhanh thành công ${count} bài mới.` });
+            await loadPosts();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
