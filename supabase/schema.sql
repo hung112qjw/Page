@@ -178,11 +178,12 @@ create policy inbox_admin_all
 create or replace function public.generate_tracking_code()
 returns text
 language plpgsql
+set search_path = public, extensions
 as $$
 declare
   v_alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   v_code text := 'HT-';
-  v_bytes bytea := gen_random_bytes(5);
+  v_bytes bytea := extensions.gen_random_bytes(5);
   v_idx int;
   i int;
 begin
