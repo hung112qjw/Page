@@ -149,14 +149,3 @@ export const INBOX_TOPICS = [
 export const INBOX_COOLDOWN_MS = 30_000;
 export const INBOX_HISTORY_KEY = 'lop12a8_inbox_codes_v1';
 export const INBOX_LAST_SUBMIT_KEY = 'lop12a8_inbox_last_submit_v1';
-
-export function formatDateVi(isoDate: string | null | undefined): string {
-  if (!isoDate) return '';
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
-}

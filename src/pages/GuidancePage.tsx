@@ -16,7 +16,6 @@ import { useSiteSettings } from '../hooks/useSiteSettings';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { InboxLookupResult, PublicQaMessage } from '../types/database';
 import {
-  formatDateVi,
   INBOX_COOLDOWN_MS,
   INBOX_HISTORY_KEY,
   INBOX_LAST_SUBMIT_KEY,
@@ -483,7 +482,7 @@ export function GuidancePage() {
 
             <div>
               <p className="text-xs font-medium text-slate-500 mb-1">
-                Câu hỏi của {lookupResult.sender_name} ({formatDateVi(lookupResult.created_at)}):
+                Câu hỏi của {lookupResult.sender_name}:
               </p>
               <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
                 {lookupResult.content}
@@ -493,8 +492,7 @@ export function GuidancePage() {
             {lookupResult.reply_content ? (
               <div className="rounded-xl bg-white border border-emerald-200 p-4">
                 <p className="text-xs font-semibold text-emerald-800 mb-1">
-                  Phản hồi từ thầy cô / Ban tư vấn{' '}
-                  {lookupResult.replied_at ? `(${formatDateVi(lookupResult.replied_at)})` : ''}:
+                  Phản hồi từ thầy cô / Ban tư vấn:
                 </p>
                 <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
                   {lookupResult.reply_content}
@@ -540,7 +538,7 @@ export function GuidancePage() {
                     {item.topic}
                   </span>
                   <span>
-                    {item.sender_name} • {formatDateVi(item.replied_at ?? item.created_at)}
+                    {item.sender_name}
                   </span>
                 </div>
                 <p className="text-base font-semibold text-slate-900 whitespace-pre-line leading-relaxed">

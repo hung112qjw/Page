@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Archive, CheckCircle2, Clock, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { InboxMessage, InboxStatus } from '../../types/database';
-import { formatDateVi } from '../../utils/constants';
 
 interface AdminInboxTabProps {
   onPendingCountChange: (count: number) => void;
@@ -150,7 +149,7 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
                     {msg.topic}
                   </span>
                   <span className="text-slate-500">
-                    {msg.sender_name} • {formatDateVi(msg.created_at)}
+                    {msg.sender_name}
                   </span>
                 </div>
                 <span

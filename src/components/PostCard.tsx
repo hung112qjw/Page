@@ -1,6 +1,6 @@
-import { BookOpen, Calendar, FileText, Image as ImageIcon, PlayCircle, Sparkles } from 'lucide-react';
+import { BookOpen, FileText, Image as ImageIcon, PlayCircle, Sparkles } from 'lucide-react';
 import type { Post } from '../types/database';
-import { formatDateVi, getSectionByKey } from '../utils/constants';
+import { getSectionByKey } from '../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../utils/embed';
 
 interface PostCardProps {
@@ -79,12 +79,8 @@ export function PostCard({ post, onSelect, showSectionBadge = false }: PostCardP
           </p>
         ) : null}
 
-        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <span className="truncate pr-2">{post.author_name}</span>
-          <span className="inline-flex items-center gap-1 shrink-0">
-            <Calendar className="w-3.5 h-3.5" />
-            {formatDateVi(post.created_at)}
-          </span>
+        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center text-xs text-slate-500">
+          <span className="truncate">{post.author_name}</span>
         </div>
       </div>
     </button>

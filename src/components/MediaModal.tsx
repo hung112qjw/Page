@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Calendar, ExternalLink, Maximize2, User, X } from 'lucide-react';
+import { ExternalLink, Maximize2, User, X } from 'lucide-react';
 import type { Post } from '../types/database';
-import { formatDateVi, getSectionByKey } from '../utils/constants';
+import { getSectionByKey } from '../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../utils/embed';
 import { Lightbox } from './Lightbox';
 
@@ -143,10 +143,6 @@ export function MediaModal({ post, onClose }: MediaModalProps) {
               <span className="inline-flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5" />
                 {post.author_name}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5" />
-                {formatDateVi(post.created_at)}
               </span>
             </div>
 

@@ -16,7 +16,6 @@ import type { ContentType, Post, PostSection } from '../../types/database';
 import {
   CONTENT_SECTIONS,
   CONTENT_TYPE_LABELS,
-  formatDateVi,
   getSectionByKey,
 } from '../../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../../utils/embed';
@@ -532,7 +531,6 @@ export function AdminPostsTab() {
                 <tr>
                   <th className="px-4 py-3">Tiêu đề</th>
                   <th className="px-4 py-3 hidden sm:table-cell">Chuyên mục</th>
-                  <th className="px-4 py-3 hidden md:table-cell">Ngày tạo</th>
                   <th className="px-4 py-3">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
@@ -554,9 +552,6 @@ export function AdminPostsTab() {
                         >
                           {sec.shortTitle}
                         </span>
-                      </td>
-                      <td className="px-4 py-3.5 hidden md:table-cell text-xs text-slate-500">
-                        {formatDateVi(post.created_at)}
                       </td>
                       <td className="px-4 py-3.5">
                         <button
