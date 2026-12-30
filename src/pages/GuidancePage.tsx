@@ -14,11 +14,13 @@ import { EmptyState } from '../components/EmptyState';
 import { ListSkeleton } from '../components/LoadingSkeleton';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { InboxLookupResult, PublicQaMessage } from '../types/database';
+import type { InboxLookupResult, InboxSeverity, PublicQaMessage } from '../types/database';
 import {
+  getSeverityMeta,
   INBOX_COOLDOWN_MS,
   INBOX_HISTORY_KEY,
   INBOX_LAST_SUBMIT_KEY,
+  INBOX_SEVERITIES,
   INBOX_TOPICS,
 } from '../utils/constants';
 import { parseSafeHttpsUrl } from '../utils/embed';
@@ -53,6 +55,7 @@ export function GuidancePage() {
   // Form gửi ẩn danh
   const [senderName, setSenderName] = useState('');
   const [topic, setTopic] = useState(INBOX_TOPICS[0]);
+  const [severity, setSeverity] = useState<InboxSeverity>('normal');
   const [content, setContent] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -80,12 +83,21 @@ export function GuidancePage() {
       }
       setQaLoading(true);
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
+          .from('public_qa_messages')
+          .select('id, sender_name, topic, content, severity, reply_content, created_at, replied_at')
+          .limit(30);
+        if (!error && data) {
+          if (active) setQaList(data as PublicQaMessage[]);
+          return;
+        }
+        // Fallback nếu DB chưa chạy migration thêm cột severity vào view public_qa_messages
+        const { data: fallbackData } = await supabase
           .from('public_qa_messages')
           .select('id, sender_name, topic, content, reply_content, created_at, replied_at')
           .limit(30);
-        if (active && data) {
-          setQaList(data as PublicQaMessage[]);
+        if (active && fallbackData) {
+          setQaList(fallbackData as PublicQaMessage[]);
         }
       } finally {
         if (active) setQaLoading(false);
@@ -174,11 +186,23 @@ export function GuidancePage() {
 
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('submit_inbox_message', {
+      let { data, error } = await supabase.rpc('submit_inbox_message', {
         p_sender_name: senderName.trim() || 'Ẩn danh',
         p_topic: topic,
         p_content: trimmedContent,
+        p_severity: severity,
       });
+
+      // Fallback nếu DB chưa chạy migration thêm tham số p_severity
+      if (error) {
+        const retry = await supabase.rpc('submit_inbox_message', {
+          p_sender_name: senderName.trim() || 'Ẩn danh',
+          p_topic: topic,
+          p_content: trimmedContent,
+        });
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error || typeof data !== 'string') {
         setSubmitError('Không thể gửi câu hỏi lúc này. Vui lòng kiểm tra kết nối và thử lại.');
@@ -195,6 +219,7 @@ export function GuidancePage() {
       setCreatedCode(data);
       setContent('');
       setSenderName('');
+      setSeverity('normal');
       setCopiedCode(false);
     } catch {
       setSubmitError('Đã có lỗi mạng khi gửi câu hỏi.');
@@ -313,6 +338,37 @@ export function GuidancePage() {
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-sm font-medium text-slate-700 mb-2">
+                Mức độ nghiêm trọng
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {INBOX_SEVERITIES.map((item) => {
+                  const selected = severity === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setSeverity(item.value)}
+                      className={`text-left rounded-xl border px-3.5 py-2.5 transition-all cursor-pointer ${
+                        selected
+                          ? item.activeButtonClass
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-sm font-semibold">
+                        <span>{item.emoji}</span>
+                        <span>{item.label}</span>
+                      </div>
+                      <p className="text-[11px] opacity-80 mt-0.5 leading-snug">
+                        {item.description}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -462,10 +518,19 @@ export function GuidancePage() {
         {lookupResult ? (
           <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm font-bold text-slate-900">
                   {lookupResult.tracking_code}
                 </span>
+                {(() => {
+                  const sev = getSeverityMeta(lookupResult.severity);
+                  return (
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${sev.badgeClass}`}>
+                      <span>{sev.emoji}</span>
+                      {sev.label}
+                    </span>
+                  );
+                })()}
                 <span className="text-xs text-slate-500">• {lookupResult.topic}</span>
               </div>
               <span
@@ -528,15 +593,25 @@ export function GuidancePage() {
           />
         ) : (
           <div className="space-y-4">
-            {qaList.map((item) => (
+            {qaList.map((item) => {
+              const sev = getSeverityMeta(item.severity);
+              return (
               <article
                 key={item.id}
-                className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
+                className={`bg-white border border-slate-200 rounded-2xl p-6 space-y-4 ${
+                  item.severity === 'urgent' ? 'border-l-4 border-l-rose-500' : ''
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
-                    {item.topic}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold ${sev.badgeClass}`}>
+                      <span>{sev.emoji}</span>
+                      {sev.label}
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
+                      {item.topic}
+                    </span>
+                  </div>
                   <span>
                     {item.sender_name}
                   </span>
@@ -553,7 +628,8 @@ export function GuidancePage() {
                   </p>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

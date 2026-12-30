@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { PostCardSkeletonGrid } from '../components/LoadingSkeleton';
@@ -20,6 +20,12 @@ export function SectionPage({ sectionKey }: SectionPageProps) {
   const [activeSubCategory, setActiveSubCategory] = useState<string>('Tất cả');
   const [query, setQuery] = useState<string>('');
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+
+  const handleViewIncremented = useCallback((postId: string, nextCount: number) => {
+    setPosts((prev) =>
+      prev.map((item) => (item.id === postId ? { ...item, view_count: nextCount } : item))
+    );
+  }, []);
 
   useEffect(() => {
     setActiveSubCategory('Tất cả');
@@ -182,7 +188,11 @@ export function SectionPage({ sectionKey }: SectionPageProps) {
       )}
 
       {selectedPost ? (
-        <MediaModal post={selectedPost} onClose={() => setSelectedPost(null)} />
+        <MediaModal
+          post={selectedPost}
+          onClose={() => setSelectedPost(null)}
+          onViewIncremented={handleViewIncremented}
+        />
       ) : null}
     </div>
   );

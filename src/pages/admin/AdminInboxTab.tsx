@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Archive, CheckCircle2, Clock, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { InboxMessage, InboxStatus } from '../../types/database';
+import { getSeverityMeta } from '../../utils/constants';
 
 interface AdminInboxTabProps {
   onPendingCountChange: (count: number) => void;
@@ -17,6 +18,7 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<InboxStatus | 'all'>('pending');
+  const [onlyUrgent, setOnlyUrgent] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [publicDrafts, setPublicDrafts] = useState<Record<string, boolean>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -91,8 +93,12 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
     }
   }
 
-  const visibleMessages =
-    filter === 'all' ? messages : messages.filter((m) => m.status === filter);
+  const urgentCount = messages.filter((m) => m.severity === 'urgent' && m.status !== 'archived').length;
+  const visibleMessages = messages.filter((m) => {
+    const matchStatus = filter === 'all' || m.status === filter;
+    const matchUrgent = !onlyUrgent || m.severity === 'urgent';
+    return matchStatus && matchUrgent;
+  });
 
   return (
     <div className="space-y-6">
@@ -117,6 +123,17 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setOnlyUrgent((prev) => !prev)}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors border ${
+            onlyUrgent
+              ? 'bg-rose-600 text-white border-rose-600'
+              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+          }`}
+        >
+          🔴 Nghiêm trọng ({urgentCount})
+        </button>
       </div>
 
       {feedback ? (
@@ -135,15 +152,23 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
         </div>
       ) : (
         <div className="space-y-4">
-          {visibleMessages.map((msg) => (
+          {visibleMessages.map((msg) => {
+            const sev = getSeverityMeta(msg.severity);
+            return (
             <article
               key={msg.id}
-              className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
+              className={`bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 ${
+                msg.severity === 'urgent' ? 'border-l-4 border-l-rose-500' : ''
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
                     {msg.tracking_code}
+                  </span>
+                  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold ${sev.badgeClass}`}>
+                    <span>{sev.emoji}</span>
+                    {sev.label}
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">
                     {msg.topic}
@@ -224,7 +249,8 @@ export function AdminInboxTab({ onPendingCountChange }: AdminInboxTabProps) {
                 </div>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

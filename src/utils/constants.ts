@@ -1,4 +1,4 @@
-import type { ContentType, PostSection, SiteSettings } from '../types/database';
+import type { ContentType, InboxSeverity, PostSection, SiteSettings } from '../types/database';
 
 export interface SectionMeta {
   key: PostSection | 'tu_van';
@@ -149,3 +149,59 @@ export const INBOX_TOPICS = [
 export const INBOX_COOLDOWN_MS = 30_000;
 export const INBOX_HISTORY_KEY = 'lop12a8_inbox_codes_v1';
 export const INBOX_LAST_SUBMIT_KEY = 'lop12a8_inbox_last_submit_v1';
+
+export interface SeverityMeta {
+  value: InboxSeverity;
+  emoji: string;
+  label: string;
+  description: string;
+  badgeClass: string;
+  activeButtonClass: string;
+}
+
+export const INBOX_SEVERITIES: SeverityMeta[] = [
+  {
+    value: 'normal',
+    emoji: '🟢',
+    label: 'Bình thường',
+    description: 'Chia sẻ, góp ý nhẹ nhàng',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+    activeButtonClass: 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-100',
+  },
+  {
+    value: 'medium',
+    emoji: '🟡',
+    label: 'Cần lưu ý',
+    description: 'Cần tư vấn sớm trong tuần',
+    badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+    activeButtonClass: 'bg-amber-50 border-amber-500 text-amber-900 ring-2 ring-amber-100',
+  },
+  {
+    value: 'urgent',
+    emoji: '🔴',
+    label: 'Nghiêm trọng',
+    description: 'Áp lực lớn, cần ưu tiên đọc ngay',
+    badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200',
+    activeButtonClass: 'bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-100',
+  },
+];
+
+export function getSeverityMeta(severity?: string | null): SeverityMeta {
+  return INBOX_SEVERITIES.find((item) => item.value === severity) ?? INBOX_SEVERITIES[0];
+}
+
+/**
+ * Trả về số lượt xem hiển thị của bài viết.
+ * Nếu DB đã có cột `view_count` hợp lệ (>= 0) thì dùng trực tiếp;
+ * ngược lại (chưa chạy migration SQL) sinh số ổn định 25–75 dựa theo id bài viết.
+ */
+export function getDisplayViewCount(postId: string, dbViewCount?: number | null): number {
+  if (typeof dbViewCount === 'number' && Number.isFinite(dbViewCount) && dbViewCount >= 0) {
+    return Math.floor(dbViewCount);
+  }
+  let hash = 0;
+  for (let i = 0; i < postId.length; i += 1) {
+    hash = (hash * 31 + postId.charCodeAt(i)) >>> 0;
+  }
+  return 25 + (hash % 51);
+}

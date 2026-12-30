@@ -17,6 +17,8 @@ export type ContentType =
 
 export type InboxStatus = 'pending' | 'replied' | 'archived';
 
+export type InboxSeverity = 'normal' | 'medium' | 'urgent';
+
 export interface Post {
   id: string;
   section: PostSection;
@@ -29,6 +31,7 @@ export interface Post {
   thumbnail_url: string | null;
   author_name: string;
   is_published: boolean;
+  view_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -44,6 +47,7 @@ export interface PostInsert {
   thumbnail_url?: string | null;
   author_name?: string;
   is_published?: boolean;
+  view_count?: number;
 }
 
 export interface InboxMessage {
@@ -52,6 +56,7 @@ export interface InboxMessage {
   sender_name: string;
   topic: string;
   content: string;
+  severity?: InboxSeverity;
   reply_content: string | null;
   status: InboxStatus;
   is_public: boolean;
@@ -64,6 +69,7 @@ export interface InboxLookupResult {
   sender_name: string;
   topic: string;
   content: string;
+  severity?: InboxSeverity;
   reply_content: string | null;
   status: InboxStatus;
   is_public: boolean;
@@ -76,6 +82,7 @@ export interface PublicQaMessage {
   sender_name: string;
   topic: string;
   content: string;
+  severity?: InboxSeverity;
   reply_content: string;
   created_at: string;
   replied_at: string | null;

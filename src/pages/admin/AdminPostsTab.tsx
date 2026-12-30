@@ -16,6 +16,7 @@ import type { ContentType, Post, PostSection } from '../../types/database';
 import {
   CONTENT_SECTIONS,
   CONTENT_TYPE_LABELS,
+  getDisplayViewCount,
   getSectionByKey,
 } from '../../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../../utils/embed';
@@ -531,6 +532,7 @@ export function AdminPostsTab() {
                 <tr>
                   <th className="px-4 py-3">Tiêu đề</th>
                   <th className="px-4 py-3 hidden sm:table-cell">Chuyên mục</th>
+                  <th className="px-4 py-3 hidden md:table-cell">Lượt xem</th>
                   <th className="px-4 py-3">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
@@ -551,6 +553,12 @@ export function AdminPostsTab() {
                           className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${sec.accentBg} ${sec.accentText}`}
                         >
                           {sec.shortTitle}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 hidden md:table-cell text-xs text-slate-600 font-medium">
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3.5 h-3.5 text-slate-400" />
+                          {getDisplayViewCount(post.id, post.view_count)}
                         </span>
                       </td>
                       <td className="px-4 py-3.5">

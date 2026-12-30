@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -37,6 +37,12 @@ export function HomePage() {
   const [loadingPosts, setLoadingPosts] = useState<boolean>(isSupabaseConfigured);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+
+  const handleViewIncremented = useCallback((postId: string, nextCount: number) => {
+    setRecentPosts((prev) =>
+      prev.map((item) => (item.id === postId ? { ...item, view_count: nextCount } : item))
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -227,7 +233,11 @@ export function HomePage() {
       </section>
 
       {selectedPost ? (
-        <MediaModal post={selectedPost} onClose={() => setSelectedPost(null)} />
+        <MediaModal
+          post={selectedPost}
+          onClose={() => setSelectedPost(null)}
+          onViewIncremented={handleViewIncremented}
+        />
       ) : null}
     </div>
   );

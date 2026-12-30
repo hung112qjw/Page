@@ -1,20 +1,50 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Maximize2, User, X } from 'lucide-react';
+import { ExternalLink, Eye, Maximize2, User, X } from 'lucide-react';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Post } from '../types/database';
-import { getSectionByKey } from '../utils/constants';
+import { getDisplayViewCount, getSectionByKey } from '../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../utils/embed';
 import { Lightbox } from './Lightbox';
 
 interface MediaModalProps {
   post: Post;
   onClose: () => void;
+  onViewIncremented?: (postId: string, nextCount: number) => void;
 }
 
-export function MediaModal({ post, onClose }: MediaModalProps) {
+export function MediaModal({ post, onClose, onViewIncremented }: MediaModalProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [viewCount, setViewCount] = useState<number>(() =>
+    getDisplayViewCount(post.id, post.view_count)
+  );
   const section = getSectionByKey(post.section);
   const embed = parseEmbedUrl(post.source_url);
   const safeImage = isSafeImageSrc(post.thumbnail_url) ? post.thumbnail_url : null;
+
+  useEffect(() => {
+    setViewCount(getDisplayViewCount(post.id, post.view_count));
+  }, [post.id, post.view_count]);
+
+  useEffect(() => {
+    let active = true;
+    async function bumpView() {
+      if (!isSupabaseConfigured) return;
+      try {
+        const { data, error } = await supabase.rpc('increment_post_view', {
+          p_post_id: post.id,
+        });
+        if (!active || error || typeof data !== 'number') return;
+        setViewCount(data);
+        onViewIncremented?.(post.id, data);
+      } catch {
+        // Bỏ qua nếu DB chưa chạy migration increment_post_view
+      }
+    }
+    void bumpView();
+    return () => {
+      active = false;
+    };
+  }, [post.id, onViewIncremented]);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -143,6 +173,10 @@ export function MediaModal({ post, onClose }: MediaModalProps) {
               <span className="inline-flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5" />
                 {post.author_name}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                {viewCount} lượt xem
               </span>
             </div>
 

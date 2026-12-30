@@ -1,6 +1,6 @@
-import { BookOpen, FileText, Image as ImageIcon, PlayCircle, Sparkles } from 'lucide-react';
+import { BookOpen, Eye, FileText, Image as ImageIcon, PlayCircle, Sparkles } from 'lucide-react';
 import type { Post } from '../types/database';
-import { getSectionByKey } from '../utils/constants';
+import { getDisplayViewCount, getSectionByKey } from '../utils/constants';
 import { isSafeImageSrc, parseEmbedUrl } from '../utils/embed';
 
 interface PostCardProps {
@@ -14,6 +14,7 @@ export function PostCard({ post, onSelect, showSectionBadge = false }: PostCardP
   const embed = parseEmbedUrl(post.source_url);
   const coverUrl =
     (isSafeImageSrc(post.thumbnail_url) ? post.thumbnail_url : null) ?? embed.thumbnailUrl;
+  const viewCount = getDisplayViewCount(post.id, post.view_count);
 
   const Icon =
     post.content_type === 'youtube'
@@ -79,8 +80,12 @@ export function PostCard({ post, onSelect, showSectionBadge = false }: PostCardP
           </p>
         ) : null}
 
-        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center text-xs text-slate-500">
+        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
           <span className="truncate">{post.author_name}</span>
+          <span className="inline-flex items-center gap-1 shrink-0 text-slate-500">
+            <Eye className="w-3.5 h-3.5" />
+            {viewCount} lượt xem
+          </span>
         </div>
       </div>
     </button>

@@ -101,6 +101,7 @@ create table if not exists public.posts (
   ),
   author_name text not null default 'Quản trị viên' check (char_length(trim(author_name)) between 1 and 100),
   is_published boolean not null default true,
+  view_count integer not null default (floor(random() * 51 + 25)::int) check (view_count >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -137,6 +138,29 @@ create policy posts_admin_all
   using (public.is_admin())
   with check (public.is_admin());
 
+-- RPC tăng lượt xem an toàn cho guest (không cấp quyền UPDATE trực tiếp bảng posts)
+create or replace function public.increment_post_view(p_post_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  update public.posts
+  set view_count = view_count + 1
+  where id = p_post_id
+    and is_published = true
+  returning view_count into v_count;
+
+  return v_count;
+end;
+$$;
+
+revoke all on function public.increment_post_view(uuid) from public;
+grant execute on function public.increment_post_view(uuid) to anon, authenticated;
+
 -- =============================================================================
 -- 3. BẢNG HỘP THƯ Ý TƯỞNG / GÓC TƯ VẤN ẨN DANH (public.inbox_messages)
 -- =============================================================================
@@ -146,6 +170,7 @@ create table if not exists public.inbox_messages (
   sender_name text not null default 'Ẩn danh' check (char_length(trim(sender_name)) between 1 and 80),
   topic text not null check (char_length(trim(topic)) between 1 and 100),
   content text not null check (char_length(trim(content)) between 5 and 2000),
+  severity text not null default 'normal' check (severity in ('normal', 'medium', 'urgent')),
   reply_content text check (reply_content is null or char_length(reply_content) <= 5000),
   status text not null default 'pending' check (status in ('pending', 'replied', 'archived')),
   is_public boolean not null default false,
@@ -198,10 +223,13 @@ $$;
 revoke all on function public.generate_tracking_code() from public, anon, authenticated;
 
 -- RPC 1: Gửi thư ẩn danh (chỉ trả về tracking_code duy nhất)
+drop function if exists public.submit_inbox_message(text, text, text);
+
 create or replace function public.submit_inbox_message(
   p_sender_name text,
   p_topic text,
-  p_content text
+  p_content text,
+  p_severity text default 'normal'
 )
 returns text
 language plpgsql
@@ -212,6 +240,7 @@ declare
   v_sender text := coalesce(nullif(trim(p_sender_name), ''), 'Ẩn danh');
   v_topic text := trim(coalesce(p_topic, ''));
   v_content text := trim(coalesce(p_content, ''));
+  v_severity text := lower(trim(coalesce(p_severity, 'normal')));
   v_code text;
   v_attempts int := 0;
 begin
@@ -227,12 +256,16 @@ begin
     raise exception 'Nội dung cần từ 5 đến 2.000 ký tự.';
   end if;
 
+  if v_severity not in ('normal', 'medium', 'urgent') then
+    v_severity := 'normal';
+  end if;
+
   loop
     v_attempts := v_attempts + 1;
     v_code := public.generate_tracking_code();
     begin
-      insert into public.inbox_messages (tracking_code, sender_name, topic, content, status, is_public)
-      values (v_code, v_sender, v_topic, v_content, 'pending', false);
+      insert into public.inbox_messages (tracking_code, sender_name, topic, content, severity, status, is_public)
+      values (v_code, v_sender, v_topic, v_content, v_severity, 'pending', false);
       return v_code;
     exception when unique_violation then
       if v_attempts >= 10 then
@@ -243,16 +276,19 @@ begin
 end;
 $$;
 
-revoke all on function public.submit_inbox_message(text, text, text) from public;
-grant execute on function public.submit_inbox_message(text, text, text) to anon, authenticated;
+revoke all on function public.submit_inbox_message(text, text, text, text) from public;
+grant execute on function public.submit_inbox_message(text, text, text, text) to anon, authenticated;
 
 -- RPC 2: Tra cứu 1 bản ghi duy nhất theo mã (không phân biệt hoa/thường)
+drop function if exists public.get_inbox_message_by_code(text);
+
 create or replace function public.get_inbox_message_by_code(p_code text)
 returns table (
   tracking_code text,
   sender_name text,
   topic text,
   content text,
+  severity text,
   reply_content text,
   status text,
   is_public boolean,
@@ -277,6 +313,7 @@ begin
     m.sender_name,
     m.topic,
     m.content,
+    m.severity,
     m.reply_content,
     m.status,
     m.is_public,
@@ -292,12 +329,15 @@ revoke all on function public.get_inbox_message_by_code(text) from public;
 grant execute on function public.get_inbox_message_by_code(text) to anon, authenticated;
 
 -- VIEW công khai Hỏi–Đáp (TUYỆT ĐỐI KHÔNG chứa tracking_code)
-create or replace view public.public_qa_messages as
+drop view if exists public.public_qa_messages;
+
+create view public.public_qa_messages as
 select
   id,
   sender_name,
   topic,
   content,
+  severity,
   reply_content,
   created_at,
   replied_at
