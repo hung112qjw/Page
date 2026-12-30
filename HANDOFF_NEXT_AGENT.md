@@ -44,24 +44,55 @@ Tài liệu này tóm tắt những gì đã hoàn thành ở phiên ngày **30/
 
 ---
 
-## 2. Việc CÒN LẠI (không làm được từ môi trường không có quyền Supabase)
+## 2. Hướng dẫn Deploy đầy đủ (cho Agent tiếp theo)
 
-1. **Chạy SQL Migration trên Supabase thật (BẮT BUỘC để lưu dữ liệu thật):**
-   - Mở **Supabase Dashboard → SQL Editor → New query**.
-   - Dán toàn bộ nội dung `supabase/migrations/20261230_views_and_severity.sql` → bấm **Run**.
-   - *(Tùy chọn)* Nếu chưa chạy `supabase/seed_qa_extra.sql` thì chạy thêm để có 10 câu Hỏi – Đáp mẫu.
-2. **Kiểm tra trạng thái build trên Cloudflare Workers:**
-   - Repo `hung112qjw/web-lop-12a8` đã nối sẵn **Cloudflare Workers Builds** (tự động build & deploy khi push lên nhánh `main`).
-   - Sau khi push, kiểm tra GitHub Check Runs (`gh api repos/hung112qjw/web-lop-12a8/commits/HEAD/check-runs`) đảm bảo `conclusion: "success"`.
-3. **Kiểm thử thủ công trên trang live sau khi chạy SQL:**
-   - Vào trang chủ `/` → kiểm tra mỗi thẻ bài viết hiển thị `👁️ XX lượt xem` → bấm mở 1 bài → đóng lại thấy lượt xem tăng `+1`.
-   - Vào `/admin` → Tab **Quản lý nội dung** → kiểm tra cột **Lượt xem**.
-   - Vào `/goc-tu-van` → chọn `🔴 Nghiêm trọng` → gửi 1 câu hỏi thử → copy mã `HT-XXXXX` → tra cứu lại thấy đúng badge đỏ → vào `/admin` Tab **Hộp thư** kiểm tra badge đỏ và bộ lọc **`🔴 Nghiêm trọng`**.
-   - Kiểm tra cả trường hợp chưa chạy migration: frontend không crash, vẫn gửi được câu hỏi và vẫn hiển thị số lượt xem fallback.
+### Bước 1 — Build & kiểm tra mã nguồn (Local / CI)
+```bash
+npm ci
+npm run typecheck
+npm run build
+```
+- Yêu cầu Node 22 (đã pin trong `.nvmrc`).
+- Build output nằm ở `./dist` (khớp `wrangler.jsonc`).
+
+### Bước 2 — Deploy Frontend lên Cloudflare Workers
+- **Cách 1 (Khuyên dùng — Auto-deploy):** Commit & push lên nhánh `main` của `hung112qjw/web-lop-12a8`. **Cloudflare Workers Builds** đã nối sẵn repo và sẽ tự build + deploy.
+  - Kiểm tra kết quả deploy:
+    ```bash
+    gh api repos/hung112qjw/web-lop-12a8/commits/HEAD/check-runs \
+      --jq '.check_runs[] | {name, status, conclusion, completed_at, details_url}'
+    ```
+    Đảm bảo `conclusion` là `"success"`.
+- **Cách 2 (Thủ công bằng Wrangler CLI nếu cần):**
+  ```bash
+  npx wrangler deploy
+  ```
+  - File `wrangler.jsonc` đã cấu hình sẵn `assets.directory = "./dist"` và `not_found_handling = "single-page-application"`.
+- **Biến môi trường bắt buộc trên Cloudflare Workers:**
+  - `VITE_SUPABASE_URL`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY` *(hoặc `VITE_SUPABASE_ANON_KEY`)*
+
+### Bước 3 — Chạy SQL trên Supabase thật (BẮT BUỘC để lưu dữ liệu thật)
+Mở **Supabase Dashboard → SQL Editor → New query** và chạy theo đúng thứ tự:
+1. Nếu là **DB đang hoạt động** (đã có `schema.sql` cũ):
+   - Chạy **`supabase/migrations/20261230_views_and_severity.sql`** *(tạo cột `view_count`, RPC `increment_post_view`, cột `severity`, cập nhật RPC `submit_inbox_message`, `get_inbox_message_by_code`, view `public_qa_messages`)*.
+   - Chạy **`supabase/seed_qa_extra.sql`** *(nạp 10 câu Hỏi – Đáp công khai mẫu kèm nhãn `normal`/`medium`/`urgent`; an toàn khi chạy lại nhờ `on conflict`)*.
+2. Nếu là **DB mới hoàn toàn**:
+   - Chạy `supabase/schema.sql` (đã đồng bộ sẵn `view_count` + `severity`).
+   - Chạy `supabase/seed.sql` và `supabase/seed_qa_extra.sql`.
+
+*(Lưu ý: Không yêu cầu người dùng dán `service_role` key hay mật khẩu Admin vào chat; chỉ hướng dẫn chạy SQL trong Dashboard.)*
+
+### Bước 4 — Kiểm thử trên trang live sau khi Deploy & chạy SQL
+- Vào trang chủ `/` → kiểm tra mỗi thẻ bài viết hiển thị `👁️ XX lượt xem` → bấm mở 1 bài → đóng lại thấy lượt xem tăng `+1`.
+- Vào `/admin` → Tab **Quản lý nội dung** → kiểm tra cột **Lượt xem**.
+- Vào `/goc-tu-van` → kiểm tra 10 câu Hỏi – Đáp mẫu có nhãn màu/emoji (`🟢`/`🟡`/`🔴`).
+- Gửi thử 1 câu hỏi mức `🔴 Nghiêm trọng` → copy mã `HT-XXXXX` → tra cứu lại thấy đúng badge đỏ → vào `/admin` Tab **Hộp thư** kiểm tra badge đỏ, viền trái đỏ và bộ lọc **`🔴 Nghiêm trọng`**.
+- Kiểm tra fallback: kể cả khi chưa chạy migration SQL, frontend không crash, vẫn gửi được câu hỏi và vẫn hiển thị số lượt xem fallback.
 
 ---
 
 ## 3. Gợi ý nâng cấp tiếp (nếu người dùng yêu cầu)
-- Thêm cột `severity` mẫu (`'medium'` / `'urgent'`) cho vài câu trong `supabase/seed_qa_extra.sql`.
 - Chống spam tăng view liên tục trong cùng phiên (lưu `sessionStorage` danh sách `post.id` đã tăng view).
 - Cho phép Admin chỉnh lại mức độ nghiêm trọng của câu hỏi trong `AdminInboxTab.tsx`.
+- Gắn `homepageUrl` của Cloudflare live URL vào GitHub repo để dễ mở nhanh.
